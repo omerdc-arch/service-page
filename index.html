@@ -20,6 +20,15 @@ button{background:var(--accent);color:#fff;border:0;cursor:pointer}
 #err{color:var(--urgent);text-align:center}
 #qr{display:flex;justify-content:center;margin:12px 0}
 .hidden{display:none}
+h2{color:var(--accent);margin:24px 0 8px}
+.car{position:relative}
+.track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding-bottom:8px}
+.slide{flex:0 0 100%;scroll-snap-align:center;margin:0}
+.slide iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px}
+.slide iframe.form{aspect-ratio:auto;height:480px}
+.slide a.btn{display:block;text-align:center;background:var(--accent);color:#fff;padding:12px;border-radius:8px;text-decoration:none;margin-top:8px}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nav button{width:auto;padding:8px 16px}
 .bar{display:flex;gap:8px}
 </style>
 </head>
@@ -35,6 +44,10 @@ button{background:var(--accent);color:#fff;border:0;cursor:pointer}
 
 <section id="app" class="hidden">
   <div id="msgs"></div>
+  <h2>הדרכות</h2>
+  <div class="car"><div class="track" id="track"></div>
+    <div class="nav"><button onclick="slide(-1)">→ הקודם</button><span id="pos"></span><button onclick="slide(1)">הבא ←</button></div>
+  </div>
   <div class="bar">
     <button onclick="showQR()">הצג QR לשלט</button>
     <button onclick="logout()">יציאה</button>
@@ -57,6 +70,12 @@ const MESSAGES = [
   {date:"02/12/2026", text:"ברוכים הבאים לדף מחלקת השירות!", urgent:false},
   {date:"02/12/2026", text:"דוגמה למסר דחוף", urgent:true},
 ];
+// הדרכות: type = video (קישור יוטיוב) | form (Google Forms - לסקרים/מבחנים) | link (PDF, מצגת, כל קישור)
+const TRAININGS = [
+  {title:"הדרכה לדוגמה - סרטון", desc:"תיאור קצר", type:"video", url:"https://www.youtube.com/watch?v=dQw4w9WgXcQ"},
+  {title:"סקר לדוגמה", desc:"מלאו את הסקר", type:"form", url:"https://docs.google.com/forms/d/e/XXXX/viewform"},
+  {title:"נוהל לדוגמה (PDF)", desc:"לחצו לפתיחה", type:"link", url:"https://example.com/file.pdf"},
+];
 /* ============================= */
 
 const $ = id => document.getElementById(id);
@@ -67,6 +86,18 @@ function show(ok){
   $("login").classList.toggle("hidden", ok);
   $("app").classList.toggle("hidden", !ok);
   if(ok) $("msgs").innerHTML = MESSAGES.map(m=>`<div class="card ${m.urgent?"urgent":""}"><div class="date">${m.date}</div><div>${m.text}</div></div>`).join("");
+  if(ok) renderTrainings();
+}
+function embed(t){
+  if(t.type==="video"){ const id=(t.url.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)||[])[1]; return id?`<iframe src="https://www.youtube-nocookie.com/embed/${id}" allowfullscreen loading="lazy"></iframe>`:""; }
+  if(t.type==="form") return `<iframe class="form" src="${t.url}${t.url.includes("?")?"&":"?"}embedded=true" loading="lazy"></iframe>`;
+  return `<a class="btn" href="${t.url}" target="_blank" rel="noopener">פתח</a>`;
+}
+let cur=0;
+function slide(d){ cur=Math.max(0,Math.min(TRAININGS.length-1,cur+d)); $("track").children[cur].scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"}); $("pos").textContent=`${cur+1} / ${TRAININGS.length}`; }
+function renderTrainings(){
+  $("track").innerHTML = TRAININGS.map(t=>`<div class="card slide"><h3>${t.title}</h3><p>${t.desc||""}</p>${embed(t)}</div>`).join("");
+  $("pos").textContent = TRAININGS.length?`1 / ${TRAININGS.length}`:"";
 }
 function startSession(){ store.set("exp", String(Date.now()+SESSION_DAYS*864e5)); show(true); }
 function valid(){ const e=+store.get("exp"); if(e>Date.now()) return true; store.del("exp"); return false; }
