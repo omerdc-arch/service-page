@@ -31,7 +31,6 @@ button{background:var(--accent);color:#fff;border:0;cursor:pointer}
   <input id="u" placeholder="שם משתמש" autocomplete="username">
   <input id="p" type="password" placeholder="סיסמה" autocomplete="current-password">
   <button onclick="login()">כניסה</button>
-  <div id="err"></div>
 </section>
 
 <section id="app" class="hidden">
@@ -47,7 +46,11 @@ button{background:var(--accent);color:#fff;border:0;cursor:pointer}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 /* ===== הגדרות: ערוך כאן ===== */
-const USER_HASH = "e8c46964cdd08fdfc78742ef774f29e1b1691a73b649ef66349be8cd283d51fd"; // sha256("user:pass")
+// משתמשים: sha256("שם:סיסמה"). להוספה - בקש מ-Claude או חשב hash והוסף שורה. למחיקה - מחק שורה.
+const USERS = [
+  "e8c46964cdd08fdfc78742ef774f29e1b1691a73b649ef66349be8cd283d51fd", // owner
+];
+const SESSION_DAYS = 30; // ניתוק אוטומטי אחרי X ימים
 const KEY_HASH  = "f1a91cd6739bbceea238e6163ef02c3ef8caba5032dbbfcdde75eda3d6a18238"; // sha256(מפתח ה-QR)
 const KEY_PLAIN = "b78a548ca60cb045c9df8d49"; // המפתח שנכנס ל-QR
 const MESSAGES = [
@@ -65,19 +68,24 @@ function show(ok){
   $("app").classList.toggle("hidden", !ok);
   if(ok) $("msgs").innerHTML = MESSAGES.map(m=>`<div class="card ${m.urgent?"urgent":""}"><div class="date">${m.date}</div><div>${m.text}</div></div>`).join("");
 }
+function startSession(){ store.set("exp", String(Date.now()+SESSION_DAYS*864e5)); show(true); }
+function valid(){ const e=+store.get("exp"); if(e>Date.now()) return true; store.del("exp"); return false; }
 async function login(){
   const h = await sha($("u").value.trim()+":"+$("p").value);
-  if(h===USER_HASH){ store.set("auth",USER_HASH); show(true); } else $("err").textContent="שם משתמש או סיסמה שגויים";
+  $("p").value="";
+  if(USERS.includes(h)) startSession(); // בכשל: אין שום תגובה
 }
-function logout(){ store.del("auth"); $("qr").innerHTML=""; show(false); }
+function logout(){ store.del("exp"); $("qr").innerHTML=""; show(false); }
 function showQR(){
   const url = location.origin+location.pathname+"#k="+KEY_PLAIN;
   $("qr").innerHTML=""; new QRCode($("qr"),{text:url,width:220,height:220});
 }
 (async()=>{
+  store.del("auth");
   const k = new URLSearchParams(location.hash.slice(1)).get("k");
-  if(k && await sha(k)===KEY_HASH){ store.set("auth",USER_HASH); history.replaceState(null,"",location.pathname); }
-  show(store.get("auth")===USER_HASH);
+  if(k){ history.replaceState(null,"",location.pathname); if(await sha(k)===KEY_HASH){ startSession(); return; } }
+  show(valid());
+  setInterval(()=>{ if(!$("app").classList.contains("hidden") && !valid()) logout(); }, 60000);
 })();
 </script>
 </body>
