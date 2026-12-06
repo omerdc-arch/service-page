@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>מחלקת השירות</title>
+<style>
+:root{--bg:#eef0ec;--card:#ffffffbf;--text:#1d2733;--accent:#1f3a5f;--urgent:#c01c28}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+body::before{content:"";position:fixed;inset:0;background:url(logo.png) center/min(70vw,520px) no-repeat;opacity:.12;pointer-events:none;z-index:0}
+main{position:relative;z-index:1;max-width:720px;margin:auto;padding:24px 16px}
+h1{text-align:center;color:var(--accent)}
+.card{background:var(--card);border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #0001}
+.urgent{border-right:6px solid var(--urgent)}
+.date{font-size:.85em;opacity:.6}
+input,button{width:100%;padding:12px;margin:6px 0;font-size:1em;border-radius:8px;border:1px solid #ccc}
+button{background:var(--accent);color:#fff;border:0;cursor:pointer}
+#err{color:var(--urgent);text-align:center}
+#qr{display:flex;justify-content:center;margin:12px 0}
+.hidden{display:none}
+.bar{display:flex;gap:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>מחלקת השירות</h1>
+
+<section id="login" class="card hidden">
+  <input id="u" placeholder="שם משתמש" autocomplete="username">
+  <input id="p" type="password" placeholder="סיסמה" autocomplete="current-password">
+  <button onclick="login()">כניסה</button>
+  <div id="err"></div>
+</section>
+
+<section id="app" class="hidden">
+  <div id="msgs"></div>
+  <div class="bar">
+    <button onclick="showQR()">הצג QR לשלט</button>
+    <button onclick="logout()">יציאה</button>
+  </div>
+  <div id="qr"></div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* ===== הגדרות: ערוך כאן ===== */
+const USER_HASH = "f0cf9536a0e0cc8ad52e8ca97f9678e9ce430ab210312beb70db0477349561aa"; // sha256("user:pass")
+const KEY_HASH  = "f1a91cd6739bbceea238e6163ef02c3ef8caba5032dbbfcdde75eda3d6a18238"; // sha256(מפתח ה-QR)
+const KEY_PLAIN = "b78a548ca60cb045c9df8d49"; // המפתח שנכנס ל-QR
+const MESSAGES = [
+  {date:"02/12/2026", text:"ברוכים הבאים לדף מחלקת השירות!", urgent:false},
+  {date:"02/12/2026", text:"דוגמה למסר דחוף", urgent:true},
+];
+/* ============================= */
+
+const $ = id => document.getElementById(id);
+const sha = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const store = {get:k=>{try{return localStorage.getItem(k)}catch{return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}, del:k=>{try{localStorage.removeItem(k)}catch{}}};
+
+function show(ok){
+  $("login").classList.toggle("hidden", ok);
+  $("app").classList.toggle("hidden", !ok);
+  if(ok) $("msgs").innerHTML = MESSAGES.map(m=>`<div class="card ${m.urgent?"urgent":""}"><div class="date">${m.date}</div><div>${m.text}</div></div>`).join("");
+}
+async function login(){
+  const h = await sha($("u").value.trim()+":"+$("p").value);
+  if(h===USER_HASH){ store.set("auth",USER_HASH); show(true); } else $("err").textContent="שם משתמש או סיסמה שגויים";
+}
+function logout(){ store.del("auth"); $("qr").innerHTML=""; show(false); }
+function showQR(){
+  const url = location.origin+location.pathname+"#k="+KEY_PLAIN;
+  $("qr").innerHTML=""; new QRCode($("qr"),{text:url,width:220,height:220});
+}
+(async()=>{
+  const k = new URLSearchParams(location.hash.slice(1)).get("k");
+  if(k && await sha(k)===KEY_HASH){ store.set("auth",USER_HASH); history.replaceState(null,"",location.pathname); }
+  show(store.get("auth")===USER_HASH);
+})();
+</script>
+</body>
+</html>
